@@ -1,0 +1,111 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                   PERUBAHAN POSISI HOME PETA BERHASIL!                       ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+📍 KOORDINAT BARU HOME MARKER
+═══════════════════════════════════════════════════════════════════════════════
+
+  Latitude  : -0.916186113900741°  (0°54'58.3" Lintang Selatan)
+  Longitude : 100.45894086592043°  (100°27'32.2" Bujur Timur)
+  
+  🗺️  Lokasi: Padang, Sumatera Barat
+  🌍  Zona  : WIB (UTC+7)
+
+
+📊 PERBANDINGAN KOORDINAT
+═══════════════════════════════════════════════════════════════════════════════
+
+┌─────────────────────┬────────────────────┬─────────────────────┐
+│  PARAMETER          │  SEBELUM           │  SEKARANG           │
+├─────────────────────┼────────────────────┼─────────────────────┤
+│  Latitude           │  -4.611611°        │  -0.916186°         │
+│  Longitude          │  105.232861°       │  100.458941°        │
+│  Lokasi             │  Lampung Selatan   │  Padang, Sumbar     │
+│  Nama               │  Lanud PM Bun Y.   │  (Koordinat Baru)   │
+│  Jarak dari ekuator │  ~512 km           │  ~102 km            │
+└─────────────────────┴────────────────────┴─────────────────────┘
+
+
+✅ FILE YANG TELAH DIUBAH
+═══════════════════════════════════════════════════════════════════════════════
+
+  ✓  DASHBOARD/script.js       (Baris 47)  → DEFAULT_CENTER
+  ✓  script.js (root)          (Baris 47)  → DEFAULT_CENTER  
+  ✓  DASHBOARD/server_fixed.js (Baris 62)  → GPS_BASE latitude
+                                (Baris 63)  → GPS_BASE longitude
+
+
+🎯 DAMPAK PERUBAHAN
+═══════════════════════════════════════════════════════════════════════════════
+
+  ✅  Home Marker pindah ke koordinat baru
+  ✅  Peta center awal di posisi baru
+  ✅  Dummy GPS data (testing) menggunakan koordinat baru
+  
+  ❌  TIDAK ADA PERUBAHAN pada sistem berikut:
+      • GPS tracking real-time
+      • Auto-follow UAV
+      • Flight path recording
+      • Geofencing system
+      • Speed calculation
+      • Telemetry display
+      • MQTT connection
+      • Chart & electrical monitoring
+      • Emergency system
+      • Semua fungsi lainnya
+
+
+🧪 CARA TESTING
+═══════════════════════════════════════════════════════════════════════════════
+
+  1. Start Server
+     PS> cd "E:\PROJECT\UAV DASHBOARD LAST\DASHBOARD"
+     PS> node server_fixed.js
+
+  2. Buka Browser
+     → http://localhost:3003
+
+  3. Verifikasi Peta
+     • Peta harus center di koordinat baru (Padang area)
+     • Home marker (🏠) harus di posisi -0.916°S, 100.459°E
+     • Zoom level 15 (tidak berubah)
+
+  4. Test dengan ESP32
+     • Hubungkan ESP32 via MQTT
+     • GPS marker UAV harus muncul di posisi real-time
+     • Auto-follow tetap berfungsi
+
+
+💡 CATATAN PENTING
+═══════════════════════════════════════════════════════════════════════════════
+
+  ⚠️  Koordinat memiliki presisi 15 digit (akurasi ~1mm)
+  ⚠️  Tiles peta area baru akan di-download saat pertama akses
+  ⚠️  Geofence lama (jika ada) untuk area Lampung tidak otomatis pindah
+  ⚠️  Flight history lama tetap tersimpan dengan koordinat lama
+
+
+📝 STATUS PERUBAHAN
+═══════════════════════════════════════════════════════════════════════════════
+
+  Tanggal      : 7 Oktober 2025
+  Status       : ✅ SELESAI - SIAP DIGUNAKAN
+  Error Check  : ✅ PASSED (No errors)
+  File Modified: 3 files
+  Lines Changed: 6 lines
+  
+
+🔄 ROLLBACK (Jika Perlu Kembali ke Koordinat Lama)
+═══════════════════════════════════════════════════════════════════════════════
+
+  Ubah kembali di script.js (2 file):
+    DEFAULT_CENTER: [-4.611611, 105.232861]
+  
+  Ubah kembali di server_fixed.js:
+    latitude: -4.628431
+    longitude: 105.2190444
+
+
+═══════════════════════════════════════════════════════════════════════════════
+  Dokumentasi lengkap: MAP-HOME-POSITION-UPDATE.md
+═══════════════════════════════════════════════════════════════════════════════

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPS Status Test - UAV Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/mqtt@5.14.1/dist/mqtt.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #1a1a1a;
+            color: white;
+            margin: 20px;
+        }
+        .gps-status {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .test-controls {
+            background: #333;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        button {
+            background: #007acc;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #005fa3;
+        }
+        .log {
+            background: #222;
+            padding: 15px;
+            border-radius: 4px;
+            height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🛩️ GPS Status Test - UAV Dashboard</h1>
+    
+    <!-- GPS Status Display (mimic dari index.html) -->
+    <div class="map-status">
+        <div class="gps-status" id="gps-status">
+            <i class="fas fa-satellite-dish"></i>
+            <span>GPS: No Signal</span>
+        </div>
+    </div>
+    
+    <!-- Test Controls -->
+    <div class="test-controls">
+        <h3>Test Controls</h3>
+        <button onclick="simulateGPSActive()">Simulate GPS Active</button>
+        <button onclick="simulateGPSLost()">Simulate GPS Lost</button>
+        <button onclick="connectMQTT()">Connect MQTT</button>
+        <button onclick="disconnectMQTT()">Disconnect MQTT</button>
+        <button onclick="sendTestGPS()">Send Test GPS Data</button>
+        <button onclick="clearLog()">Clear Log</button>
+    </div>
+    
+    <!-- Log Display -->
+    <div class="log" id="log"></div>
+    
+    <script>
+        let mqttClient = null;
+        
+        // Simplified MQTT class untuk testing
+        class TestMQTTClient {
+            constructor() {
+                this.isConnected = false;
+            }
+            
+            updateGPSStatus(status, lat = null, lng = null) {
+                const gpsStatusElement = document.getElementById('gps-status');
+                if (!gpsStatusElement) {
+                    log('ERROR: GPS status element not found');
+                    return;
+                }
+                
+                const iconElement = gpsStatusElement.querySelector('i');
+                const textElement = gpsStatusElement.querySelector('span');
+                
+                if (status === 'active' && lat !== null && lng !== null) {
+                    // GPS signal active
+                    if (iconElement) {
+                        iconElement.className = 'fas fa-satellite-dish';
+                        iconElement.style.color = '#00ff00'; // Green color
+                    }
+                    
+                    if (textElement) {
+                        textElement.innerHTML = `GPS: Signal Active<br><small>${lat.toFixed(6)}, ${lng.toFixed(6)}</small>`;
+                        textElement.style.color = '#00ff00';
+                    }
+                    
+                    log('GPS status updated to ACTIVE');
+                    
+                } else if (status === 'searching') {
+                    // GPS searching for signal
+                    if (iconElement) {
+                        iconElement.className = 'fas fa-satellite-dish';
+                        iconElement.style.color = '#ffaa00'; // Orange color
+                    }
+                    
+                    if (textElement) {
+                        textElement.innerHTML = 'GPS: Searching...';
+                        textElement.style.color = '#ffaa00';
+                    }
+                    
+                    log('GPS status updated to SEARCHING');
+                    
+                } else {
+                    // GPS no signal (default)
+                    if (iconElement) {
+                        iconElement.className = 'fas fa-satellite-dish';
+                        iconElement.style.color = '#ff0000'; // Red color
+                    }
+                    
+                    if (textElement) {
+                        textElement.innerHTML = 'GPS: No Signal';
+                        textElement.style.color = '#ff0000';
+                    }
+                    
+                    log('GPS status updated to NO SIGNAL');
+                }
+            }
+        }
+        
+        const testClient = new TestMQTTClient();
+        
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            logDiv.innerHTML += `[${timestamp}] ${message}\n`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        function simulateGPSActive() {
+            const lat = -4.611611 + (Math.random() - 0.5) * 0.001;
+            const lng = 105.232861 + (Math.random() - 0.5) * 0.001;
+            testClient.updateGPSStatus('active', lat, lng);
+            log(`Simulated GPS Active: ${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+        }
+        
+        function simulateGPSLost() {
+            testClient.updateGPSStatus('no_signal');
+            log('Simulated GPS Lost');
+        }
+        
+        function connectMQTT() {
+            testClient.updateGPSStatus('searching');
+            log('MQTT Connected - GPS Searching...');
+        }
+        
+        function disconnectMQTT() {
+            testClient.updateGPSStatus('no_signal');
+            log('MQTT Disconnected - GPS No Signal');
+        }
+        
+        function sendTestGPS() {
+            const coords = [
+                [-4.611611, 105.232861], // Base position
+                [-4.611711, 105.232761], // Moved north-west
+                [-4.611511, 105.232961], // Moved south-east
+                [-4.611611, 105.233061], // Moved east
+                [-4.611411, 105.232661]  // Moved south-west
+            ];
+            
+            let index = 0;
+            const interval = setInterval(() => {
+                if (index >= coords.length) {
+                    clearInterval(interval);
+                    log('Test GPS sequence completed');
+                    return;
+                }
+                
+                const [lat, lng] = coords[index];
+                testClient.updateGPSStatus('active', lat, lng);
+                log(`Test GPS ${index + 1}: ${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+                index++;
+            }, 2000);
+        }
+        
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+        }
+        
+        // Auto-test on page load
+        window.addEventListener('load', () => {
+            log('GPS Status Test Page Loaded');
+            log('Default status should show "GPS: No Signal" in red');
+            
+            // Auto test sequence after 3 seconds
+            setTimeout(() => {
+                log('Starting auto-test sequence...');
+                connectMQTT();
+                
+                setTimeout(() => {
+                    sendTestGPS();
+                }, 2000);
+            }, 3000);
+        });
+    </script>
+</body>
+</html>

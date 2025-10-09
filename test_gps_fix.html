@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPS Fix Test - UAV Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #1a1a1a;
+            color: #fff;
+        }
+        
+        .test-panel {
+            background: #2d2d2d;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #444;
+        }
+        
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        
+        .success { background: #2d5a2d; border: 1px solid #4caf50; }
+        .error { background: #5a2d2d; border: 1px solid #f44336; }
+        .warning { background: #5a5a2d; border: 1px solid #ff9800; }
+        .info { background: #2d3a5a; border: 1px solid #2196f3; }
+        
+        button {
+            background: #2196f3;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        
+        button:hover {
+            background: #1976d2;
+        }
+        
+        #console-log {
+            background: #000;
+            color: #0f0;
+            padding: 15px;
+            border-radius: 5px;
+            height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            border: 1px solid #333;
+        }
+    </style>
+</head>
+<body>
+    <h1>🛩️ GPS Fix Test - UAV Dashboard</h1>
+    
+    <div class="test-panel">
+        <h3>📡 Test GPS Data Flow</h3>
+        <p>This test page will verify that GPS position updates are working correctly.</p>
+        
+        <div id="mqtt-status" class="status info">
+            🔄 Initializing MQTT connection...
+        </div>
+        
+        <div id="flightmap-status" class="status info">
+            🗺️ Waiting for FlightMap system...
+        </div>
+        
+        <button onclick="sendTestGPS()">📍 Send Test GPS Data</button>
+        <button onclick="clearLog()">🗑️ Clear Log</button>
+    </div>
+    
+    <div class="test-panel">
+        <h3>📋 Console Log</h3>
+        <div id="console-log"></div>
+    </div>
+
+    <script>
+        let testCounter = 0;
+        
+        // Override console.log to display in our custom log
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+        
+        function logToConsole(message, type = 'log') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logElement = document.getElementById('console-log');
+            const color = type === 'error' ? '#f44336' : type === 'warn' ? '#ff9800' : '#0f0';
+            logElement.innerHTML += `<div style="color: ${color}">[${timestamp}] ${message}</div>`;
+            logElement.scrollTop = logElement.scrollHeight;
+            
+            // Also call original console method
+            if (type === 'error') originalError(message);
+            else if (type === 'warn') originalWarn(message);
+            else originalLog(message);
+        }
+        
+        console.log = (message) => logToConsole(message, 'log');
+        console.error = (message) => logToConsole(message, 'error');
+        console.warn = (message) => logToConsole(message, 'warn');
+        
+        // Test GPS coordinates around LANUD ASTRA KSETRA area
+        const testCoordinates = [
+            { lat: -4.611611, lng: 105.232861, name: "LANUD Base" },
+            { lat: -4.611111, lng: 105.233361, name: "North Position" },
+            { lat: -4.612111, lng: 105.232361, name: "South Position" },
+            { lat: -4.611411, lng: 105.233861, name: "East Position" },
+            { lat: -4.611811, lng: 105.231861, name: "West Position" }
+        ];
+        
+        function sendTestGPS() {
+            const coord = testCoordinates[testCounter % testCoordinates.length];
+            testCounter++;
+            
+            console.log(`🧪 [TEST] Sending GPS data: ${coord.name} (${coord.lat.toFixed(6)}, ${coord.lng.toFixed(6)})`);
+            
+            // Simulate GPS data from ESP32
+            const gpsData = {
+                lat: coord.lat,
+                lng: coord.lng
+            };
+            
+            // Test frontend-mqtt-client processing
+            if (window.frontendMQTTClient && window.frontendMQTTClient.processGPSData) {
+                console.log('📡 [TEST] Processing via frontendMQTTClient...');
+                window.frontendMQTTClient.processGPSData(gpsData);
+            } else {
+                console.warn('⚠️ [TEST] frontendMQTTClient not available');
+            }
+            
+            // Check FlightMap status
+            if (window.dashboard && window.dashboard.components && window.dashboard.components.flightMap) {
+                console.log('✅ [TEST] FlightMap available, updating position...');
+                window.dashboard.components.flightMap.updateUAVPosition(coord.lat, coord.lng);
+                
+                document.getElementById('flightmap-status').className = 'status success';
+                document.getElementById('flightmap-status').innerHTML = '✅ FlightMap active and updated!';
+            } else {
+                console.warn('⚠️ [TEST] FlightMap not available yet');
+                document.getElementById('flightmap-status').className = 'status warning';
+                document.getElementById('flightmap-status').innerHTML = '⚠️ FlightMap not ready yet...';
+            }
+        }
+        
+        function clearLog() {
+            document.getElementById('console-log').innerHTML = '';
+        }
+        
+        // Monitor systems
+        function checkSystems() {
+            // Check MQTT
+            if (window.frontendMQTTClient && window.frontendMQTTClient.isConnected) {
+                document.getElementById('mqtt-status').className = 'status success';
+                document.getElementById('mqtt-status').innerHTML = '✅ MQTT Connected!';
+            } else {
+                document.getElementById('mqtt-status').className = 'status error';
+                document.getElementById('mqtt-status').innerHTML = '❌ MQTT Disconnected';
+            }
+            
+            // Check FlightMap
+            if (window.dashboard && window.dashboard.components && window.dashboard.components.flightMap) {
+                document.getElementById('flightmap-status').className = 'status success';
+                document.getElementById('flightmap-status').innerHTML = '✅ FlightMap Ready!';
+            }
+        }
+        
+        // Check systems every 2 seconds
+        setInterval(checkSystems, 2000);
+        
+        console.log('🧪 [TEST] GPS Fix Test Page Loaded');
+        console.log('📍 [TEST] Click "Send Test GPS Data" to test position updates');
+        
+        // Auto-send test GPS every 5 seconds for continuous testing
+        setInterval(() => {
+            console.log('🤖 [AUTO-TEST] Sending automatic test GPS...');
+            sendTestGPS();
+        }, 5000);
+    </script>
+</body>
+</html>
