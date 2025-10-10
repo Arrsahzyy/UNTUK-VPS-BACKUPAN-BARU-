@@ -28,7 +28,7 @@
     --swk-log-height: auto;
     
     /* Z-index management */
-    --swk-z-fix: 9999;
+    --swk-z-fix: 180;
 }
 
 /* =============================================================================
@@ -39,6 +39,7 @@
 .system-status-card.fixed-card {
     position: relative !important;
     z-index: var(--swk-z-fix) !important;
+    flex: 1 1 auto !important;
 }
 
 /* Precision status items container - COMPACT VERTICAL SPACING */
@@ -47,7 +48,8 @@
     display: flex !important;
     flex-direction: column !important;
     gap: var(--swk-p-s) !important; /* Reduced from 18px to 12px for compact spacing */
-    height: 100% !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
     overflow-y: auto !important;
 }
 
@@ -283,6 +285,7 @@
     z-index: var(--swk-z-fix) !important;
     display: flex !important;
     flex-direction: column !important;
+    flex: 1 1 auto !important;
 }
 
 /* Precision log header */
@@ -319,8 +322,9 @@
 
 /* CRITICAL FIX: Precision activity log container */
 .activity-log-card .activity-log {
-    flex: 1 !important;
-    max-height: 320px !important; /* Desktop max-height */
+    flex: 1 1 auto !important;
+    max-height: clamp(160px, 34vh, 320px) !important;
+    min-height: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
     padding: var(--swk-p-xs) !important; /* Match original */
