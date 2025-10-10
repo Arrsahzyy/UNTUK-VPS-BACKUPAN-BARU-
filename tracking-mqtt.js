@@ -28,6 +28,7 @@ let copyCoordMode = false;
 let lastCurrent = null;
 let lastVoltage = null;
 let lastPower = null;
+let lastRelayStatus = null;
 
 // --- Geofencing variables ---
 let autoFollow = true;
@@ -486,18 +487,61 @@ function handlePowerData(power) {
     }
 }
 
-function handleRelayStatus(status) {
-    const relayStatusEl = document.getElementById("relayStatus");
+function normalizeRelayPayload(rawStatus) {
+    if (rawStatus === undefined || rawStatus === null) {
+        return { state: null, label: '--', raw: rawStatus };
+    }
+
+    const value = rawStatus.toString().trim();
+
+    if (!value) {
+        return { state: null, label: '--', raw: rawStatus };
+    }
+
+    const normalized = value.toUpperCase();
+
+    if (["HIDUP", "ON", "1", "TRUE"].includes(normalized)) {
+        return { state: true, label: 'Relay ON', raw: rawStatus };
+    }
+
+    if (["MATI", "OFF", "0", "FALSE"].includes(normalized)) {
+        return { state: false, label: 'Relay OFF', raw: rawStatus };
+    }
+
+    return { state: null, label: value, raw: rawStatus };
+}
+
+function updateRelayIndicator(relayInfo) {
+    const relayStatusEl = document.getElementById('relay-status-value');
     if (relayStatusEl) {
-    // Terima format HIDUP/MATI atau 1/0
-    if (status === "HIDUP" || status === "1") {
-            relayStatusEl.innerHTML = "🟢";
-    } else if (status === "MATI" || status === "0") {
-            relayStatusEl.innerHTML = "🔴";
+        relayStatusEl.textContent = relayInfo.label;
+        relayStatusEl.classList.remove('online', 'offline');
+
+        if (relayInfo.state === true) {
+            relayStatusEl.classList.add('online');
+        } else if (relayInfo.state === false) {
+            relayStatusEl.classList.add('offline');
         }
     }
-    
-    console.log(`🔌 Relay: ${status}`);
+
+    const relayPulse = document.getElementById('relay-pulse');
+    if (relayPulse) {
+        if (relayInfo.state === true) {
+            relayPulse.style.backgroundColor = 'var(--state-success)';
+        } else if (relayInfo.state === false) {
+            relayPulse.style.backgroundColor = 'var(--state-danger)';
+        } else {
+            relayPulse.style.backgroundColor = 'var(--text-muted)';
+        }
+    }
+}
+
+function handleRelayStatus(status) {
+    const relayInfo = normalizeRelayPayload(status);
+    updateRelayIndicator(relayInfo);
+    lastRelayStatus = relayInfo.state;
+
+    console.log(`🔌 Relay: ${relayInfo.label} (raw: ${status})`);
 }
 
 function handleSpeedData(speed) {
@@ -1183,6 +1227,7 @@ window.tracking = tracking;
 window.lastCurrent = lastCurrent;
 window.lastVoltage = lastVoltage;
 window.lastPower = lastPower;
+window.lastRelayStatus = lastRelayStatus;
 window.currentStats = currentStats;
 window.voltageStats = voltageStats;
 window.powerStats = powerStats;

@@ -233,7 +233,7 @@ class FrontendMQTTClient {
                 }
             }
             else if (topic === this.topics.relay) {
-                // Status relay: "HIDUP" atau "MATI"
+                // Status relay: mendukung format "HIDUP"/"MATI" atau "1"/"0"
                 this.processRelayStatus(message.trim());
             }
             else if (topic === this.topics.speed) {
@@ -301,15 +301,40 @@ class FrontendMQTTClient {
         
         this.logActivity(`GPS: ${lat.toFixed(6)}, ${lng.toFixed(6)}`, 'info');
     }
-    
+
+    /**
+     * Normalise relay payload (supports "HIDUP"/"MATI" dan "1"/"0")
+     */
+    normalizeRelayPayload(rawStatus) {
+        if (rawStatus === undefined || rawStatus === null) {
+            return { state: null, label: '--', raw: rawStatus };
+        }
+
+        const value = rawStatus.toString().trim();
+
+        if (!value) {
+            return { state: null, label: '--', raw: rawStatus };
+        }
+
+        const normalized = value.toUpperCase();
+
+        if (["HIDUP", "ON", "1", "TRUE"].includes(normalized)) {
+            return { state: true, label: 'Relay ON', raw: rawStatus };
+        }
+
+        if (["MATI", "OFF", "0", "FALSE"].includes(normalized)) {
+            return { state: false, label: 'Relay OFF', raw: rawStatus };
+        }
+
+        return { state: null, label: value, raw: rawStatus };
+    }
+
     /**
      * Process Current data with 1Hz throttling
      */
     processCurrentData(current) {
         // Store untuk statistik
-        if (window.lastCurrent !== undefined) {
-            window.lastCurrent = current;
-        }
+        window.lastCurrent = current;
         
         // Update statistik (always update stats, but throttle chart updates)
         if (window.currentStats) {
@@ -347,9 +372,7 @@ class FrontendMQTTClient {
      */
     processVoltageData(voltage) {
         // Store untuk statistik
-        if (window.lastVoltage !== undefined) {
-            window.lastVoltage = voltage;
-        }
+        window.lastVoltage = voltage;
         
         // Update statistik (always update stats, but throttle chart updates)
         if (window.voltageStats) {
@@ -387,9 +410,7 @@ class FrontendMQTTClient {
      */
     processPowerData(power) {
         // Store untuk statistik
-        if (window.lastPower !== undefined) {
-            window.lastPower = power;
-        }
+        window.lastPower = power;
         
         // Update statistik (always update stats, but throttle chart updates)
         if (window.powerStats) {
@@ -426,21 +447,49 @@ class FrontendMQTTClient {
      * Process Relay Status
      */
     processRelayStatus(status) {
-        const relayStatusEl = document.getElementById("relayStatus");
+        const relayInfo = this.normalizeRelayPayload(status);
+        const relayStatusEl = document.getElementById('relay-status-value');
+
         if (relayStatusEl) {
-            if (status === "HIDUP") {
-                relayStatusEl.innerHTML = "🟢";
-            } else if (status === "MATI") {
-                relayStatusEl.innerHTML = "🔴";
+            relayStatusEl.textContent = relayInfo.label;
+            relayStatusEl.classList.remove('online', 'offline');
+
+            if (relayInfo.state === true) {
+                relayStatusEl.classList.add('online');
+            } else if (relayInfo.state === false) {
+                relayStatusEl.classList.add('offline');
             }
         }
-        
-        // Broadcast event
+
+        const relayPulse = document.getElementById('relay-pulse');
+        if (relayPulse) {
+            if (relayInfo.state === true) {
+                relayPulse.style.backgroundColor = 'var(--state-success)';
+            } else if (relayInfo.state === false) {
+                relayPulse.style.backgroundColor = 'var(--state-danger)';
+            } else {
+                relayPulse.style.backgroundColor = 'var(--text-muted)';
+            }
+        }
+
+        window.lastRelayStatus = relayInfo.state;
+
         window.dispatchEvent(new CustomEvent('mqttRelayUpdate', {
-            detail: { status, timestamp: Date.now() }
+            detail: {
+                status: relayInfo.label,
+                state: relayInfo.state,
+                rawStatus: relayInfo.raw,
+                timestamp: Date.now()
+            }
         }));
-        
-        this.logActivity(`Relay: ${status}`, status === "HIDUP" ? 'success' : 'warning');
+
+        if (relayInfo.state === true) {
+            this.logActivity(`Relay: ${relayInfo.label}`, 'success');
+        } else if (relayInfo.state === false) {
+            this.logActivity(`Relay: ${relayInfo.label}`, 'warning');
+        } else {
+            this.logActivity(`Relay status received: ${relayInfo.label}`, 'info');
+        }
     }
 
     /**
@@ -499,7 +548,7 @@ class FrontendMQTTClient {
             battery_voltage: data.voltage || 0,
             battery_current: data.current || 0,
             battery_power: data.power || 0,
-            relay_status: data.relay === 1,
+            relay_status: this.normalizeRelayPayload(data.relay).state,
             emergency_status: data.emergency || 'off',
             gps_latitude: data.lat || null,
             gps_longitude: data.lng || null,
