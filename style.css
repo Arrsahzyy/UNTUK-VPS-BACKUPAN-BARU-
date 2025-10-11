@@ -278,7 +278,7 @@ body::-webkit-scrollbar {
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: var(--state-danger);
+    background: var(--state-success);
     position: relative;
 }
 
@@ -295,7 +295,7 @@ body::-webkit-scrollbar {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--state-danger);
+    background: var(--state-success);
     margin-left: 8px;
     animation: blink 1s ease-in-out infinite;
 }
