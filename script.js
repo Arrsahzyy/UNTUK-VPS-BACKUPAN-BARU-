@@ -1287,6 +1287,11 @@ class FlightMap {
         this.pathPolyline = null;
         this.isInitialized = false;
         
+        // Ground position lock state
+        this.isGroundPositionLocked = false;
+        this.groundPositionCoords = null; // Will store locked coords
+        this.latestGPSCoords = null; // Always track latest GPS
+        
         // Map layers - ringan dan cepat
         this.layers = {
             streets: null,
@@ -1472,10 +1477,15 @@ class FlightMap {
             iconAnchor: [12, 12]
         });
         
-        this.homeMarker = L.marker(CLIENT_CONFIG.MAP.DEFAULT_CENTER, { 
+        // Initial position - will be updated by GPS if unlocked
+        const initialPosition = this.groundPositionCoords || CLIENT_CONFIG.MAP.DEFAULT_CENTER;
+        
+        this.homeMarker = L.marker(initialPosition, { 
             icon: homeIcon,
-            title: 'Home Position'
+            title: 'Ground Position'
         }).addTo(this.map);
+        
+        console.log('✅ Ground position marker added at:', initialPosition);
     }
     
     setupControls() {
@@ -1495,6 +1505,137 @@ class FlightMap {
         if (centerBtn) {
             centerBtn.addEventListener('click', () => this.centerOnUAV());
         }
+        
+        // Ground position lock/unlock control
+        const lockBtn = Utils.safeQuerySelector('#lock-ground-position');
+        if (lockBtn) {
+            lockBtn.addEventListener('click', () => this.toggleGroundPositionLock());
+        }
+    }
+    
+    /**
+     * Toggle ground position lock/unlock
+     */
+    toggleGroundPositionLock() {
+        this.isGroundPositionLocked = !this.isGroundPositionLocked;
+        
+        const lockBtn = Utils.safeQuerySelector('#lock-ground-position');
+        const lockIcon = lockBtn?.querySelector('i');
+        
+        if (this.isGroundPositionLocked) {
+            // LOCK: Freeze ground position at current latest GPS
+            if (this.latestGPSCoords) {
+                this.groundPositionCoords = [...this.latestGPSCoords];
+                this.updateGroundPositionMarker(this.groundPositionCoords);
+                
+                // Update button to show locked state
+                if (lockIcon) {
+                    lockIcon.className = 'fas fa-lock';
+                }
+                if (lockBtn) {
+                    lockBtn.classList.add('locked');
+                    lockBtn.title = 'Ground Position Locked - Click to Unlock';
+                }
+                
+                // Reset flight path to start from locked ground position
+                this.resetFlightPathFromGround();
+                
+                console.log('🔒 Ground position LOCKED at:', this.groundPositionCoords);
+                
+                if (notificationManager) {
+                    notificationManager.show('Ground position locked at current GPS location', 'info', 3000);
+                }
+            } else {
+                // No GPS data yet, use default position
+                this.groundPositionCoords = CLIENT_CONFIG.MAP.DEFAULT_CENTER;
+                console.warn('⚠️ No GPS data available, locking at default position');
+                
+                if (notificationManager) {
+                    notificationManager.show('Ground position locked at default location (no GPS data)', 'warning', 3000);
+                }
+            }
+        } else {
+            // UNLOCK: Ground position will follow GPS real-time
+            this.groundPositionCoords = null;
+            
+            // Update button to show unlocked state
+            if (lockIcon) {
+                lockIcon.className = 'fas fa-unlock';
+            }
+            if (lockBtn) {
+                lockBtn.classList.remove('locked');
+                lockBtn.title = 'Ground Position Unlocked - Click to Lock';
+            }
+            
+            // Update ground position to latest GPS immediately
+            if (this.latestGPSCoords) {
+                this.updateGroundPositionMarker(this.latestGPSCoords);
+            }
+            
+            console.log('🔓 Ground position UNLOCKED - following GPS real-time');
+            
+            if (notificationManager) {
+                notificationManager.show('Ground position unlocked - following GPS', 'success', 3000);
+            }
+        }
+        
+        // Update flight path with new ground position
+        this.updateFlightPath();
+        
+        // Log activity
+        if (window.activityLogger) {
+            window.activityLogger.logMapInteraction(
+                this.isGroundPositionLocked ? 'Lock Ground Position' : 'Unlock Ground Position',
+                { coords: this.groundPositionCoords || this.latestGPSCoords }
+            );
+        }
+    }
+    
+    /**
+     * Update ground position marker on map
+     */
+    updateGroundPositionMarker(coords) {
+        if (!this.homeMarker || !coords) return;
+        
+        try {
+            this.homeMarker.setLatLng(coords);
+            console.log('📍 Ground position marker updated to:', coords);
+        } catch (error) {
+            console.error('❌ Failed to update ground position marker:', error);
+        }
+    }
+    
+    /**
+     * Reset flight path to start from ground position
+     */
+    resetFlightPathFromGround() {
+        // Clear existing path and start fresh from ground position
+        const groundPos = this.groundPositionCoords || this.latestGPSCoords || CLIENT_CONFIG.MAP.DEFAULT_CENTER;
+        this.flightPath = [groundPos];
+        
+        // If UAV position exists, add it to continue the path
+        if (this.uavMarker) {
+            const uavPos = this.uavMarker.getLatLng();
+            this.flightPath.push([uavPos.lat, uavPos.lng]);
+        }
+        
+        this.updateFlightPath();
+        console.log('🔄 Flight path reset from ground position:', groundPos);
+    }
+    
+    /**
+     * Update GPS coordinates (called from telemetry updates)
+     */
+    updateGPSCoordinates(lat, lng) {
+        if (!lat || !lng) return;
+        
+        // Always track latest GPS coordinates
+        this.latestGPSCoords = [lat, lng];
+        
+        // Update ground position if unlocked
+        if (!this.isGroundPositionLocked) {
+            this.updateGroundPositionMarker(this.latestGPSCoords);
+        }
     }
     
     updateUAVPosition(lat, lng) {
@@ -1502,6 +1643,9 @@ class FlightMap {
         
         try {
             const position = [lat, lng];
+            
+            // Update GPS coordinates for ground position tracking
+            this.updateGPSCoordinates(lat, lng);
             
             // Create or update UAV marker
                         if (!this.uavMarker) {
@@ -1570,7 +1714,7 @@ class FlightMap {
     }
     
     updateFlightPath() {
-        if (!this.map || this.flightPath.length < 2) return;
+        if (!this.map || this.flightPath.length < 1) return;
         
         try {
             // Remove existing path
@@ -1578,13 +1722,35 @@ class FlightMap {
                 this.map.removeLayer(this.pathPolyline);
             }
             
-            // Create new path
-            this.pathPolyline = L.polyline(this.flightPath, {
-                color: '#E6C70E',
-                weight: 3,
-                opacity: 0.8,
-                smoothFactor: 1
-            }).addTo(this.map);
+            // Always ensure flight path starts from ground position
+            const groundPos = this.isGroundPositionLocked 
+                ? this.groundPositionCoords 
+                : (this.latestGPSCoords || CLIENT_CONFIG.MAP.DEFAULT_CENTER);
+            
+            // Build complete path: ground position -> flight path points
+            let completePath = [groundPos];
+            
+            // Add existing flight path points (skip if first point is already ground position)
+            if (this.flightPath.length > 0) {
+                const firstPoint = this.flightPath[0];
+                const isFirstPointGround = firstPoint[0] === groundPos[0] && firstPoint[1] === groundPos[1];
+                
+                if (isFirstPointGround) {
+                    completePath = [...this.flightPath];
+                } else {
+                    completePath = [groundPos, ...this.flightPath];
+                }
+            }
+            
+            // Only draw path if we have at least 2 points
+            if (completePath.length >= 2) {
+                this.pathPolyline = L.polyline(completePath, {
+                    color: '#E6C70E',
+                    weight: 3,
+                    opacity: 0.8,
+                    smoothFactor: 1
+                }).addTo(this.map);
+            }
             
         } catch (error) {
             errorHandler.logError('Map', 'Failed to update flight path', error);
