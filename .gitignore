@@ -109,3 +109,5 @@ style_enhanced.css
 # System files
 *.tmp
 *.temp
+data/app.db
+sessions.db
