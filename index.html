@@ -1090,9 +1090,9 @@
     function checkAlerts(voltage, current, power) {
         let alerts = [];
         if (voltage < 10.5) alerts.push({ type: 'warning', msg: 'Voltage drop! < 10.5V' });
-        if (voltage > 18) alerts.push({ type: 'danger', msg: 'Overvoltage! > 18V' });
-        if (current > 1) alerts.push({ type: 'warning', msg: 'Overcurrent! > 1A' });
-        if (power > 8) alerts.push({ type: 'danger', msg: 'Overpower! > 8W' });
+        if (voltage > 20) alerts.push({ type: 'danger', msg: 'Overvoltage! > 20V' });
+        if (current > 4) alerts.push({ type: 'warning', msg: 'Overcurrent! > 4A' });
+        if (power > 50) alerts.push({ type: 'danger', msg: 'Overpower! > 50W' });
         const alertBox = document.getElementById('alert-system');
         alertBox.innerHTML = alerts.map(a => `<div class="alert ${a.type}"><i class="fas fa-exclamation-triangle"></i> ${a.msg}</div>`).join('');
     }

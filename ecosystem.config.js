@@ -20,7 +20,8 @@ module.exports = {
     },
     env_production: {
       NODE_ENV: 'production',
-      PORT: 3003
+      PORT: 3003,
+      MAX_PAYLOAD_SIZE: 10485760  // 10MB
     },
     
     // Logging

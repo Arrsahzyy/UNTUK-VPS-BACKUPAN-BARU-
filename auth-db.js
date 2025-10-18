@@ -4,17 +4,34 @@
  * KRTI 2025 - UAV Dashboard
  */
 
+const fs = require('fs');
+const path = require('path');
 const Database = require('better-sqlite3');
 const bcrypt = require('bcryptjs');
-const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 
 class AuthDatabase {
-    constructor(dbPath = path.join(__dirname, 'auth.db')) {
-        this.db = new Database(dbPath);
-        this.initializeTables();
-        this.createDefaultAdmin();
-        this.createDefaultBypassCode();
+    constructor(dbPath = path.resolve(__dirname, 'auth.db')) {
+        try {
+            // Pastikan folder induk ada (aman walau sekarang file di root)
+            const dir = path.dirname(dbPath);
+            fs.mkdirSync(dir, { recursive: true });
+
+            // Buka DB dengan opsi yang lebih toleran terhadap lock/timeout
+            this.db = new Database(dbPath, { fileMustExist: false, timeout: 5000 });
+
+            // Tuning ringan & stabilitas
+            try { this.db.pragma('journal_mode = WAL'); } catch (e) { /* ignore */ }
+            try { this.db.pragma('synchronous = NORMAL'); } catch (e) { /* ignore */ }
+            try { this.db.pragma('busy_timeout = 5000'); } catch (e) { /* ignore */ }
+
+            this.initializeTables();
+            this.createDefaultAdmin();
+            this.createDefaultBypassCode();
+        } catch (e) {
+            console.error('[AUTH-DB] Failed opening DB at', dbPath, '→', e && e.message);
+            throw e; // biar PM2 tetap tahu ada error, tapi lognya jelas
+        }
     }
 
     /**
@@ -73,14 +90,14 @@ class AuthDatabase {
     createDefaultAdmin() {
         try {
             const existingAdmin = this.db.prepare('SELECT * FROM users WHERE username = ?').get('swarnakasa');
-            
+
             if (!existingAdmin) {
                 const hashedPassword = bcrypt.hashSync('swarnakasa', 10);
                 this.db.prepare(`
                     INSERT INTO users (username, password, full_name, role)
                     VALUES (?, ?, ?, ?)
                 `).run('swarnakasa', hashedPassword, 'Swarnakasa ITERA', 'admin');
-                
+
                 console.log('✅ Default admin created - Username: swarnakasa, Password: swarnakasa');
                 console.log('⚠️  PENTING: Ganti password default setelah login pertama!');
             }
@@ -95,13 +112,13 @@ class AuthDatabase {
     createDefaultBypassCode() {
         try {
             const existingCode = this.db.prepare('SELECT * FROM bypass_codes WHERE code = ?').get('KRTI2025');
-            
+
             if (!existingCode) {
                 this.db.prepare(`
                     INSERT INTO bypass_codes (code, description, is_active)
                     VALUES (?, ?, ?)
                 `).run('KRTI2025', 'Bypass code untuk Dewan Juri KRTI 2025', 1);
-                
+
                 console.log('✅ Default bypass code created: KRTI2025');
             }
         } catch (error) {
@@ -147,7 +164,7 @@ class AuthDatabase {
             }
 
             const passwordMatch = bcrypt.compareSync(password, user.password);
-            
+
             if (!passwordMatch) {
                 return { success: false, message: 'Invalid username or password' };
             }
@@ -177,7 +194,7 @@ class AuthDatabase {
     verifyBypassCode(code) {
         try {
             const bypassCode = this.db.prepare(`
-                SELECT * FROM bypass_codes 
+                SELECT * FROM bypass_codes
                 WHERE code = ? AND is_active = 1
                 AND (expires_at IS NULL OR expires_at > datetime('now'))
                 AND (max_usage IS NULL OR usage_count < max_usage)
@@ -225,7 +242,7 @@ class AuthDatabase {
     createBypassCode(code = null, description = '', expiresAt = null, maxUsage = null) {
         try {
             const newCode = code || `KRTI2025-${uuidv4().split('-')[0].toUpperCase()}`;
-            
+
             this.db.prepare(`
                 INSERT INTO bypass_codes (code, description, expires_at, max_usage)
                 VALUES (?, ?, ?, ?)
@@ -275,7 +292,7 @@ class AuthDatabase {
             this.db.prepare(`
                 UPDATE users SET password = ? WHERE id = ?
             `).run(hashedPassword, userId);
-            
+
             return { success: true, message: 'Password changed successfully' };
         } catch (error) {
             return { success: false, message: error.message };
@@ -290,7 +307,7 @@ class AuthDatabase {
             this.db.prepare(`
                 UPDATE bypass_codes SET is_active = 0 WHERE id = ?
             `).run(codeId);
-            
+
             return { success: true, message: 'Bypass code deactivated' };
         } catch (error) {
             return { success: false, message: error.message };

@@ -58,7 +58,7 @@ const CONFIG = {
         MONITOR_INTERVAL: parseInt(process.env.MONITOR_INTERVAL) || 5000,
         MAX_HISTORY_SIZE: parseInt(process.env.MAX_HISTORY_SIZE) || 1000,
         DATA_RETENTION_HOURS: parseInt(process.env.DATA_RETENTION_HOURS) || 24,
-        MAX_PAYLOAD_SIZE: parseInt(process.env.MAX_PAYLOAD_SIZE) || 1024, // 1KB
+        MAX_PAYLOAD_SIZE: parseInt(process.env.MAX_PAYLOAD_SIZE) || 10485760, // 1MB
         DEDUP_WINDOW_MS: parseInt(process.env.DEDUP_WINDOW_MS) || 5000
     },
     
